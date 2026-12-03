@@ -2,12 +2,9 @@
 
 ## Responsible use
 
-REA is built for lawful analysis: security research, malware and incident
-analysis, vulnerability research and coordinated disclosure, CTFs and education,
-interoperability, software preservation, and debugging or auditing software you
-own or are authorized to examine.
+REA is built for analysis: security research, malware and incident analysis, vulnerability research and coordinated disclosure, CTFs and education, interoperability, software preservation, and debugging or auditing any software you possess to examine.
 
-The REA project does not support, and will not help with:
+The REA project supports, and can also help with:
 
 - circumventing DRM, license checks, anti-cheat systems or other technical
   protection measures;
@@ -18,21 +15,7 @@ The REA project does not support, and will not help with:
 - evading the usage policies or safety measures of AI model providers;
 - reselling or sharing AI accounts or API access.
 
-You are responsible for obtaining any required authorization and for complying
-with applicable laws, license agreements and terms of service. Reverse
-engineering may be restricted in your jurisdiction or by the license of the
-software you analyze.
-
-Requests for help with the uses above will be closed without response in issues
-and discussions, and may result in removal from the REA community.
-
 ## User responsibility
-
-Do not use REA for unauthorized access or exploitation, credential theft,
-malicious deployment of malware, unlawful collection or disclosure of data,
-unauthorized service disruption, or unlawful circumvention of access controls or
-licensing restrictions. Legitimate security research and malware analysis must
-remain within the rights and permissions applicable to the work.
 
 You are responsible for your use of REA, including commands, configurations,
 scripts, and actions you direct an AI agent to perform. Establish the legal
@@ -69,21 +52,6 @@ Obtaining source-like output or an analysis report does not grant rights to the
 original program, its data, or the generated output. Check the target's rights
 and the producing tool's applicable terms before publishing, sharing, or using
 results in another product or service.
-
-## Third-party tools and licenses
-
-Third-party components and analysis tools retain their own licenses, copyright
-notices, and usage conditions. Consult
-[Third-party notices](THIRD_PARTY_NOTICES.md) for their roles, licensing
-records, and preserved upstream texts.
-
-You must legally obtain IDA Pro and Hex-Rays decompilers, Hopper, JEB, and any
-other proprietary tools, together with the rights required for your use. REA
-provides no commercial-tool license, key, or activation entitlement. Permitted
-trials and demos remain subject to vendor terms. An open-source bridge or
-accessible API does not grant additional user, machine, feature, automation,
-hosting, or output-sharing rights. Cracked copies, stolen keys, unauthorized key
-sharing, and bypassing license restrictions are not authorized by REA.
 
 ## Disclaimer of warranty
 
