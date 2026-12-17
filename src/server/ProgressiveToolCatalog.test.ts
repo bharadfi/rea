@@ -106,6 +106,16 @@ it("bounds both discovery refusals, then loads the same inventory in fitting pag
       args: { query: "bulk", limit: 20 },
       error: {
         remediation: { action: expect.stringContaining("Reduce limit") },
+        details: {
+          reported_limits: { constraint: "receive-buffer" },
+          limit: {
+            control_kind: "environment",
+            environment: "REA_MCP_MAX_RESPONSE_BYTES",
+            effective_value: replyBytes,
+            unit: "bytes",
+            applies_at: "next_startup",
+          },
+        },
       },
     },
     {
@@ -127,6 +137,28 @@ it("bounds both discovery refusals, then loads the same inventory in fitting pag
     expect(await f.client.listTools()).toEqual(initial);
     expect(f.changed).not.toHaveBeenCalled();
   }
+  const preview = await f.discover({ query: "bulk", limit: 19, load: false });
+  expect(preview.isError).not.toBe(true);
+  expect(Buffer.byteLength(JSON.stringify(preview))).toBeLessThanOrEqual(
+    replyBytes - 1024,
+  );
+  const candidates = DISCOVER_TOOLS.outputSchema.parse(
+    preview.structuredContent,
+  );
+  expect(candidates).toMatchObject({
+    loaded_count: initial.tools.length,
+    total_matches: f.bulkNames.length,
+    next_offset: 19,
+  });
+  expect(candidates.tools.map(({ name }) => name)).toEqual(
+    f.bulkNames.slice(0, 19),
+  );
+  expect(
+    candidates.tools.every((tool) => !Object.hasOwn(tool, "input_schema")),
+  ).toBe(true);
+  expect(await f.client.listTools()).toEqual(initial);
+  expect(f.changed).not.toHaveBeenCalled();
+
   const pageSize = 3;
   for (let offset = 0; offset < f.bulkNames.length; offset += pageSize) {
     const result = await f.discover({ query: "bulk", limit: pageSize, offset });
@@ -295,8 +327,6 @@ it("points unknown tool calls to discover_tools and only suggests currently adve
     throw new Error(`expected unknown tool call ${name} to fail`);
   };
 
-  // Cold tools (alpha_sqlite, beta_sqlite) and excluded tools are disabled and
-  // must not be leaked; remediation points to discover_tools instead of tools/list.
   const coldNoMatch = await callUnknown("unknown_decompile");
   expect(coldNoMatch).toContain(
     "Call discover_tools to find and load an in-scope tool, then retry; do not repeat the unknown tool name.",
@@ -311,7 +341,6 @@ it("points unknown tool calls to discover_tools and only suggests currently adve
   expect(coldSqliteQuery).not.toContain("excluded_sqlite");
   expect(coldSqliteQuery).not.toContain("tools/list");
 
-  // Hot advertised tools and discover_tools itself are suggested when close.
   const hotQuery = await callUnknown("binary-session");
   expect(hotQuery).toContain("Closest advertised tool: binary_session.");
   expect(hotQuery).toContain("call discover_tools");
@@ -320,8 +349,6 @@ it("points unknown tool calls to discover_tools and only suggests currently adve
   expect(discoveryAlias).toContain("Closest advertised tool: discover_tools.");
   expect(discoveryAlias).toContain("call discover_tools");
 
-  // After loading alpha_sqlite through discover_tools, it becomes eligible for
-  // suggestions, while unloaded beta_sqlite and excluded_sqlite remain hidden.
   expect((await f.discover({ names: ["alpha_sqlite"] })).isError).not.toBe(
     true,
   );
@@ -330,13 +357,10 @@ it("points unknown tool calls to discover_tools and only suggests currently adve
   expect(loadedQuery).not.toContain("beta_sqlite");
   expect(loadedQuery).not.toContain("excluded_sqlite");
 
-  // Calling an unloaded tool directly names the discover_tools call that loads it.
   await expect(
     f.client.callTool({ name: "beta_sqlite", arguments: {} }),
   ).rejects.toThrow("not loaded on this connection");
 
-  // Reconnecting the server resets cold visibility, so a later session does
-  // not receive suggestions for tools loaded only in the previous session.
   await f.client.close();
   await f.server.close();
   const [nextClientTransport, nextServerTransport] =
@@ -376,7 +400,6 @@ it("tells a caller that names an unloaded in-scope tool the one call that loads 
   expect(unloaded).toContain(
     'MCP tool alpha_sqlite is in scope but not loaded on this connection. Call discover_tools with names: ["alpha_sqlite"] to load it',
   );
-  // A tool the caller excluded from this server stays the SDK's refusal.
   const excluded = await fail("excluded_sqlite");
   expect(excluded).toContain("disabled");
   expect(excluded).not.toContain("discover_tools");
@@ -396,9 +419,6 @@ it("returns ranked matches for multi-word task queries when not every word appea
     ],
   });
 
-  // More matched words in description (z_inspector: 2 words, 0 name matches)
-  // outranks fewer matched words with a name match and earlier alphabetical name
-  // (a_sqlite: 1 word, 1 name match).
   const byCount = DISCOVER_TOOLS.outputSchema.parse(
     (await f.discover({ query: "sqlite schema tables", limit: 4 }))
       .structuredContent,
@@ -406,15 +426,12 @@ it("returns ranked matches for multi-word task queries when not every word appea
   expect(byCount.tools[0]?.name).toBe("z_inspector");
   expect(byCount.tools.map(({ name }) => name)).toContain("a_sqlite");
 
-  // Repeated query words are deduplicated so they cannot inflate matchedWords.
   const repeated = DISCOVER_TOOLS.outputSchema.parse(
     (await f.discover({ query: "sqlite sqlite schema tables", limit: 4 }))
       .structuredContent,
   );
   expect(repeated.tools[0]?.name).toBe("z_inspector");
 
-  // Underscore-named tools and multi-word queries rank cleanly without
-  // splitting hyphenated tokens into accidental substring matches.
   const exactPrefix = DISCOVER_TOOLS.outputSchema.parse(
     (await f.discover({ query: "alpha_sqlite nonexistent", limit: 3 }))
       .structuredContent,
